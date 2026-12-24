@@ -8,6 +8,9 @@
 @property (nonatomic, assign) NSInteger pos;                        // position inside order
 @property (nonatomic, assign) BOOL resumeAfterInterruption;
 @property (nonatomic, assign) NSInteger loadToken;
+@property (nonatomic, strong) AVAudioPlayer *nextPlayer;               // the following song, already loaded and timed to start the instant this one ends
+@property (nonatomic, assign) NSInteger nextPos;
+@property (nonatomic, assign) NSInteger nextIndex;
 @property (nonatomic, assign) BOOL wantPlaying;                       // the user wants sound: a stopped player then means the song ended
 @end
 
@@ -105,6 +108,7 @@
     _playlist = [n copy];
     [self rebuildOrder];
     [self changed];
+    [self scheduleNext];
 }
 
 - (void)setLibrary:(NSArray<JPTrack *> *)tracks {
@@ -125,6 +129,7 @@
     _currentIndex = idx;
     [self rebuildOrder];
     [self changed];
+    [self scheduleNext];
 }
 
 - (void)watchdog {
@@ -164,8 +169,10 @@
         return;
     }
     [self.player stop];
+    [self cancelNext];
     p.delegate = self;
     p.meteringEnabled = YES;
+    p.numberOfLoops = (self.repeat == JPRepeatOne) ? -1 : 0;
     [p prepareToPlay];
     self.player = p;
     _currentIndex = index;
@@ -173,6 +180,11 @@
     [p play];
     self.wantPlaying = YES;
     [self changed];
+    [self scheduleNext];
+    [self loadArtworkFor:t];
+}
+
+- (void)loadArtworkFor:(JPTrack *)t {
     NSInteger token = ++self.loadToken;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
         UIImage *art = [Library artworkForTrack:t];
@@ -191,25 +203,77 @@
     });
 }
 
+#pragma mark - gapless hand-off (keeps working with the screen locked)
+
+/// The follow-on song is loaded now and set to start at the exact moment the current one ends, timed by the audio hardware,
+/// so it does not depend on the app being awake when the song finishes.
+- (void)cancelNext {
+    [self.nextPlayer stop];
+    self.nextPlayer = nil;
+}
+
+- (void)scheduleNext {
+    [self cancelNext];
+    if (!self.player || !self.player.playing || self.repeat == JPRepeatOne || !_order.count) return;
+    NSInteger np;
+    if (self.pos + 1 < (NSInteger)_order.count) np = self.pos + 1;
+    else if (!self.shuffle && self.repeat != JPRepeatOff) np = 0;
+    else return;
+    NSInteger ti = [_order[np] integerValue];
+    if (ti < 0 || ti >= (NSInteger)_tracks.count) return;
+    NSTimeInterval remaining = self.player.duration - self.player.currentTime;
+    if (remaining < 0.6) return;
+    AVAudioPlayer *n = [[AVAudioPlayer alloc] initWithContentsOfURL:[NSURL fileURLWithPath:_tracks[ti].path] error:nil];
+    if (!n) return;
+    n.meteringEnabled = YES;
+    [n prepareToPlay];
+    [n playAtTime:n.deviceCurrentTime + remaining];
+    self.nextPlayer = n;
+    self.nextPos = np;
+    self.nextIndex = ti;
+}
+
+/// The song ended and the next one is already running: take it over.
+- (BOOL)adoptNext {
+    AVAudioPlayer *n = self.nextPlayer;
+    if (!n) return NO;
+    self.nextPlayer = nil;
+    [self.player stop];
+    n.delegate = self;
+    n.numberOfLoops = 0;
+    self.player = n;
+    self.pos = self.nextPos;
+    _currentIndex = self.nextIndex;
+    _artwork = nil;
+    if (!n.playing) [n play];
+    self.wantPlaying = YES;
+    [self changed];
+    [self scheduleNext];
+    [self loadArtworkFor:_tracks[_currentIndex]];
+    return YES;
+}
+
 - (void)play {
     if (self.player) {
         [[AVAudioSession sharedInstance] setActive:YES error:nil];
         [self.player play];
         self.wantPlaying = YES;
         [self changed];
+        [self scheduleNext];
     } else if (_tracks.count) {
         [self playIndex:(_currentIndex >= 0 ? _currentIndex : (_order.count ? [_order[(self.shuffle ? 0 : MIN(MAX(self.pos, 0), (NSInteger)_order.count - 1))] integerValue] : 0))];
     }
 }
 
 - (void)pause {
-    if (self.player.playing) { [self.player pause]; self.wantPlaying = NO; [self changed]; }
+    if (self.player.playing) { [self.player pause]; [self cancelNext]; self.wantPlaying = NO; [self changed]; }
 }
 
 - (void)toggle { if (self.player.playing) [self pause]; else [self play]; }
 
 - (void)advance:(BOOL)automatic {
     if (!_tracks.count) return;
+    if (automatic && [self adoptNext]) return;
     NSInteger last = _currentIndex;
     if (self.pos + 1 < (NSInteger)_order.count) {
         self.pos += 1;
@@ -241,17 +305,21 @@
     f = MAX(0, MIN(1, f));
     self.player.currentTime = f * self.player.duration;
     [self changed];
+    [self scheduleNext];
 }
 
 - (void)toggleShuffle {
     _shuffle = !_shuffle;
     [self rebuildOrder];
     [self changed];
+    [self scheduleNext];
 }
 
 - (void)cycleRepeat {
     _repeat = (JPRepeat)((_repeat + 1) % 3);
+    self.player.numberOfLoops = (_repeat == JPRepeatOne) ? -1 : 0;
     [self changed];
+    [self scheduleNext];
 }
 
 #pragma mark - AVAudioPlayerDelegate and system events
@@ -270,6 +338,7 @@
     NSUInteger type = [n.userInfo[AVAudioSessionInterruptionTypeKey] unsignedIntegerValue];
     if (type == AVAudioSessionInterruptionTypeBegan) {
         self.resumeAfterInterruption = self.player.playing;
+        [self cancelNext];
         self.wantPlaying = NO;
         [self changed];
     } else {
@@ -278,6 +347,7 @@
             [[AVAudioSession sharedInstance] setActive:YES error:nil];
             [self.player play];
             self.wantPlaying = YES;
+            [self scheduleNext];
         }
         self.resumeAfterInterruption = NO;
         [self changed];
@@ -319,6 +389,7 @@
         if (!s || !s.player) return MPRemoteCommandHandlerStatusNoActionableNowPlayingItem;
         s.player.currentTime = pe.positionTime;
         [s changed];
+        [s scheduleNext];
         return MPRemoteCommandHandlerStatusSuccess;
     }];
 }
