@@ -47,15 +47,31 @@
     }
   };
 
+  /* ---------- icons: inline SVG so iOS never swaps in emoji glyphs ---------- */
+  var SV = '<svg viewBox="0 0 24 24" aria-hidden="true">', ST = ' fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+  var ICON = {
+    prev: SV + '<path d="M6 5h2.4v14H6zM20 5v14L9.5 12z" fill="currentColor"/></svg>',
+    next: SV + '<path d="M15.6 5H18v14h-2.4zM4 5v14l10.5-7z" fill="currentColor"/></svg>',
+    play: SV + '<path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg>',
+    pause: SV + '<path d="M6 4.5h4v15H6zM14 4.5h4v15h-4z" fill="currentColor"/></svg>',
+    close: SV + '<path d="M6 6l12 12M18 6L6 18"' + ST + '/></svg>',
+    shuffle: SV + '<path d="M3 7h3.5c3.5 0 5 10 9 10H18M3 17h3.5c1.5 0 2.6-1 3.5-2.5M13.5 9.5C14.4 8 15.5 7 17 7h1"' + ST + '/><path d="M17.5 3.5L21 7l-3.5 3.5zM17.5 13.5L21 17l-3.5 3.5z" fill="currentColor"/></svg>',
+    repeat: SV + '<path d="M4 12V10a3 3 0 013-3h11M20 12v2a3 3 0 01-3 3H6"' + ST + '/><path d="M16.5 3.5L20 7l-3.5 3.5zM7.5 13.5L4 17l3.5 3.5z" fill="currentColor"/></svg>',
+    repeat1: SV + '<path d="M4 12V10a3 3 0 013-3h11M20 12v2a3 3 0 01-3 3H6"' + ST + '/><path d="M16.5 3.5L20 7l-3.5 3.5zM7.5 13.5L4 17l3.5 3.5z" fill="currentColor"/><path d="M11 10.5l1.6-1v6" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    wifi: SV + '<path d="M2.5 9a14 14 0 0119 0M5.5 12.5a9.5 9.5 0 0113 0M8.8 16a5 5 0 016.4 0"' + ST + '/><circle cx="12" cy="19.4" r="1.6" fill="currentColor"/></svg>'
+  };
+  $('btnPrev').innerHTML = ICON.prev; $('btnNext').innerHTML = ICON.next;
+  $('btnClose').innerHTML = ICON.close; $('btnShuffle').innerHTML = ICON.shuffle; $('btnServer').innerHTML = ICON.wifi;
+
   /* ---------- controls ---------- */
   function renderControls() {
-    $('btnPlay').innerHTML = S.playing ? '&#10074;&#10074;&#xFE0E;' : '&#9654;&#xFE0E;';
+    $('btnPlay').innerHTML = S.playing ? ICON.pause : ICON.play;
     document.body.className = S.playing ? '' : 'paused';
     $('statusTxt').textContent = S.playing ? 'PLAYING' : (S.index >= 0 ? 'PAUSED' : 'READY');
     $('btnShuffle').className = 'ctl sm' + (S.shuffle ? ' on' : '');
     var r = $('btnRepeat');
     r.className = 'ctl sm' + (S.repeat ? ' on' : '');
-    r.textContent = S.repeat === 2 ? 'RP1' : 'RPT';
+    r.innerHTML = S.repeat === 2 ? ICON.repeat1 : ICON.repeat;
   }
 
   function tap(id, fn) {
@@ -210,6 +226,24 @@
   var i0;
   for (i0 = 0; i0 < TICKS; i0++) peaks.push(0);
 
+  var NUC = (function () {                                       // full nucleus: a packed cluster of protons (orange) and neutrons (cyan)
+    var c = document.createElement('canvas'); c.width = c.height = 168;
+    var x = c.getContext('2d'), n, rad, ang, px, py, gr, col;
+    x.translate(84, 84);
+    var core = x.createRadialGradient(0, 0, 4, 0, 0, 84);
+    core.addColorStop(0, 'rgba(255,204,111,.55)'); core.addColorStop(.6, 'rgba(255,140,59,.18)'); core.addColorStop(1, 'rgba(10,24,48,.95)');
+    x.fillStyle = core; x.fillRect(-84, -84, 168, 168);
+    for (n = 44; n >= 0; n--) {                                  // outermost first so the centre sits on top
+      rad = 10.4 * Math.sqrt(n); ang = n * 2.39996;
+      px = Math.cos(ang) * rad; py = Math.sin(ang) * rad;
+      col = (n % 2) ? ['255,226,160', '255,140,59', '150,60,10'] : ['190,245,255', '92,225,255', '14,90,120'];
+      gr = x.createRadialGradient(px - 4, py - 4, 1, px, py, 13);
+      gr.addColorStop(0, 'rgb(' + col[0] + ')'); gr.addColorStop(.45, 'rgb(' + col[1] + ')'); gr.addColorStop(1, 'rgb(' + col[2] + ')');
+      x.fillStyle = gr; x.beginPath(); x.arc(px, py, 13, 0, Math.PI * 2); x.fill();
+    }
+    return c;
+  })();
+
   function loadArt(url) {
     artReady = false; artImg = null;
     if (!url) return;
@@ -271,11 +305,10 @@
       ctx.drawImage(artImg, CX - r, CY - r, r * 2, r * 2);
       ctx.fillStyle = 'rgba(2,6,15,0.18)'; ctx.fillRect(CX - r, CY - r, r * 2, r * 2);
     } else {
-      var d = ctx.createRadialGradient(CX, CY, 4, CX, CY, r);
-      d.addColorStop(0, 'rgba(255,204,111,' + (0.5 + smooth * 0.4) + ')');
-      d.addColorStop(0.55, 'rgba(255,140,59,' + (0.25 + smooth * 0.3) + ')');
-      d.addColorStop(1, 'rgba(10,24,48,0.95)');
-      ctx.fillStyle = d; ctx.fillRect(CX - r, CY - r, r * 2, r * 2);
+      var ns = (r * 2 + 6) / 168 * (1 + smooth * 0.06);
+      ctx.translate(CX, CY); ctx.rotate(rot * 0.5); ctx.scale(ns, ns);
+      ctx.drawImage(NUC, -84, -84);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
     }
     ctx.restore();
     ctx.lineWidth = 2;

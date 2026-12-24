@@ -109,8 +109,20 @@
         if (![m.commonKey isEqualToString:AVMetadataCommonKeyArtwork]) continue;
         NSData *data = m.dataValue;
         if (!data && [m.value isKindOfClass:[NSData class]]) data = (NSData *)m.value;
+        if (!data && [m.value isKindOfClass:[NSDictionary class]]) data = ((NSDictionary *)m.value)[@"data"];
         UIImage *img = data ? [UIImage imageWithData:data] : nil;
         if (img) return img;
+    }
+    for (NSString *fmt in asset.availableMetadataFormats) {      // MP3 ID3 / iTunes tags that commonMetadata missed
+        for (AVMetadataItem *m in [asset metadataForFormat:fmt]) {
+            NSString *k = [m.key isKindOfClass:[NSString class]] ? (NSString *)m.key : nil;
+            if (![m.commonKey isEqualToString:AVMetadataCommonKeyArtwork] && ![k isEqualToString:@"APIC"] && ![k isEqualToString:@"PIC"] && ![k isEqualToString:@"covr"]) continue;
+            NSData *data = m.dataValue;
+            if (!data && [m.value isKindOfClass:[NSData class]]) data = (NSData *)m.value;
+            if (!data && [m.value isKindOfClass:[NSDictionary class]]) data = ((NSDictionary *)m.value)[@"data"];
+            UIImage *img = data ? [UIImage imageWithData:data] : nil;
+            if (img) return img;
+        }
     }
     return nil;
 }

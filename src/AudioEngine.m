@@ -24,6 +24,7 @@
         _order = [NSMutableArray array];
         AVAudioSession *s = [AVAudioSession sharedInstance];
         [s setCategory:AVAudioSessionCategoryPlayback error:nil];
+        [[UIApplication sharedApplication] beginReceivingRemoteControlEvents];
         [s setActive:YES error:nil];
         NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
         [nc addObserver:self selector:@selector(interruption:) name:AVAudioSessionInterruptionNotification object:nil];
