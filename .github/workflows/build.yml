@@ -35,12 +35,9 @@ jobs:
           cd repo
           dpkg-scanpackages -m debs /dev/null > Packages 2>/dev/null
           sed -i 's|^Filename: .*|Filename: debs/com.jarvis.player5.deb|' Packages
-          printf 'Icon: https://jeev1028.github.io/jarvis-pod/CydiaIcon.png\n' >> /dev/null
           bzip2 -kf Packages; gzip -kf Packages
           printf 'Origin: Jarvis\nLabel: Jarvis\nSuite: stable\nVersion: 1.0\nCodename: ios\nArchitectures: iphoneos-arm\nComponents: main\nDescription: Jarvis apps for old iPhones\n' > Release
           touch .nojekyll
-      - uses: peaceiris/actions-deploy-pages@v4
-        if: false
       - uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
