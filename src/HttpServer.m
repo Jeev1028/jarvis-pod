@@ -125,6 +125,20 @@ static NSString *queryValue(NSString *query, NSString *key) {
 }
 
 /// Only a plain file name with a known audio extension is accepted.
+/// "Rock/Live/../x" -> "Rock/Live/x": only plain folder names, at most 3 deep, never hidden or escaping the music folder.
+static NSString *safeFolder(NSString *raw) {
+    NSMutableArray *parts = [NSMutableArray array];
+    for (NSString *c in [raw componentsSeparatedByString:@"/"]) {
+        NSString *n = [c stringByReplacingOccurrencesOfString:@"\\" withString:@"_"];
+        n = [n stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        while ([n hasPrefix:@"."]) n = [n substringFromIndex:1];
+        if (n.length == 0 || n.length > 100) continue;
+        [parts addObject:n];
+        if (parts.count == 3) break;
+    }
+    return [parts componentsJoinedByString:@"/"];
+}
+
 static NSString *safeName(NSString *raw) {
     NSString *n = raw.lastPathComponent;
     n = [n stringByReplacingOccurrencesOfString:@"\\" withString:@"_"];
@@ -195,7 +209,10 @@ static NSString *safeName(NSString *raw) {
         if (!name) { respondJSON(fd, 400, @{@"error": @"unsupported file type (mp3, m4a, aac, wav, aif, caf)"}); return; }
         if (contentLength <= 0 || contentLength > kMaxUpload) { respondJSON(fd, 413, @{@"error": @"file too large"}); return; }
 
-        NSString *dir = [Library musicDirectory];
+        NSString *root = [Library musicDirectory];
+        NSString *folder = safeFolder(queryValue(query, @"dir") ?: @"");
+        NSString *dir = folder.length ? [root stringByAppendingPathComponent:folder] : root;
+        [[NSFileManager defaultManager] createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
         NSString *tmp = [dir stringByAppendingPathComponent:[NSString stringWithFormat:@".upload-%u.part", arc4random()]];
         [[NSFileManager defaultManager] createFileAtPath:tmp contents:nil attributes:nil];
         NSFileHandle *fh = [NSFileHandle fileHandleForWritingAtPath:tmp];

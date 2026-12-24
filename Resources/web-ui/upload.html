@@ -38,8 +38,10 @@ button:disabled{opacity:.4;cursor:default}
     <input id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
   </div></div>
   <div class="glass"><div>
-    <div id="drop">DROP SONGS HERE OR CLICK TO CHOOSE<br><span style="font-size:11px;color:var(--mute)">mp3 &middot; m4a &middot; aac &middot; wav &middot; aif &middot; caf</span></div>
+    <div id="drop">DROP SONGS OR WHOLE FOLDERS HERE &middot; CLICK TO CHOOSE SONGS<br><span style="font-size:11px;color:var(--mute)">mp3 &middot; m4a &middot; aac &middot; wav &middot; aif &middot; caf</span></div>
     <input id="file" type="file" multiple accept=".mp3,.m4a,.aac,.wav,.aif,.aiff,.caf,audio/*" style="display:none">
+    <input id="dirin" type="file" webkitdirectory directory multiple style="display:none">
+    <div style="text-align:center;margin:10px 0"><button id="dirbtn" type="button">CHOOSE A FOLDER (BECOMES A PLAYLIST)</button></div>
     <div id="items"></div>
     <div class="msg">Keep the Jarvis Pod screen open on the phone while uploading.</div>
   </div></div>
@@ -48,18 +50,54 @@ button:disabled{opacity:.4;cursor:default}
 (function () {
   var pin = document.getElementById('pin'), drop = document.getElementById('drop'), file = document.getElementById('file'), items = document.getElementById('items');
   var queue = [], busy = false;
+  var dirin = document.getElementById('dirin'), AUD = /\.(mp3|m4a|aac|wav|aif|aiff|caf)$/i;
   drop.onclick = function () { file.click(); };
+  document.getElementById('dirbtn').onclick = function () { dirin.click(); };
   file.onchange = function () { add(file.files); file.value = ''; };
+  dirin.onchange = function () { add(dirin.files); dirin.value = ''; };
   drop.ondragover = function (e) { e.preventDefault(); drop.className = 'over'; };
   drop.ondragleave = function () { drop.className = ''; };
-  drop.ondrop = function (e) { e.preventDefault(); drop.className = ''; add(e.dataTransfer.files); };
+  drop.ondrop = function (e) {
+    e.preventDefault(); drop.className = '';
+    var its = e.dataTransfer.items, ents = [], i;
+    if (its && its.length && its[0].webkitGetAsEntry) {          // folders: walk them, keeping each file's folder
+      for (i = 0; i < its.length; i++) { var en = its[i].webkitGetAsEntry(); if (en) ents.push(en); }
+      var found = [], pending = 0;
+      var walk = function (en, base) {
+        pending++;
+        if (en.isFile) {
+          en.file(function (f) { found.push({ f: f, dir: base }); done(); }, done);
+        } else {
+          var r = en.createReader(), all = [];
+          var more = function () {
+            r.readEntries(function (es) {
+              if (es.length) { all = all.concat([].slice.call(es)); more(); return; }
+              for (var k = 0; k < all.length; k++) walk(all[k], base ? base + '/' + en.name : en.name);
+              done();
+            }, done);
+          };
+          more();
+        }
+      };
+      var done = function () { if (--pending === 0) addEntries(found); };
+      for (i = 0; i < ents.length; i++) walk(ents[i], '');
+    } else add(e.dataTransfer.files);
+  };
+  function addEntries(found) { add(found.map(function (x) { return { f: x.f, dir: x.dir }; })); }
   function add(list) {
+    var skipped = 0;
     for (var i = 0; i < list.length; i++) {
+      var f = list[i].f || list[i], dir = list[i].dir;
+      if (dir === undefined) {                                   // from a file picker: folder comes from webkitRelativePath
+        var rp = f.webkitRelativePath || '';
+        dir = rp.indexOf('/') > 0 ? rp.substring(0, rp.lastIndexOf('/')) : '';
+      }
+      if (!AUD.test(f.name)) { skipped++; continue; }
       var d = document.createElement('div'); d.className = 'item';
       d.innerHTML = '<div class="nm"></div><div class="bar"><b></b></div>';
-      d.firstChild.textContent = list[i].name;
+      d.firstChild.textContent = (dir ? dir + ' / ' : '') + f.name;
       items.appendChild(d);
-      queue.push({ f: list[i], el: d });
+      queue.push({ f: f, dir: dir, el: d });
     }
     next();
   }
@@ -68,7 +106,7 @@ button:disabled{opacity:.4;cursor:default}
     if (pin.value.length !== 6) { alert('Enter the 6-digit PIN from the phone first.'); queue.forEach(function (q) { q.el.className = 'item err'; }); queue = []; return; }
     busy = true;
     var q = queue.shift(), x = new XMLHttpRequest();
-    x.open('POST', '/api/upload?k=' + encodeURIComponent(pin.value) + '&name=' + encodeURIComponent(q.f.name));
+    x.open('POST', '/api/upload?k=' + encodeURIComponent(pin.value) + '&name=' + encodeURIComponent(q.f.name) + '&dir=' + encodeURIComponent(q.dir || ''));
     x.upload.onprogress = function (e) { if (e.lengthComputable) q.el.querySelector('b').style.width = (e.loaded / e.total * 100) + '%'; };
     x.onload = function () {
       var ok = x.status === 200, m = '';

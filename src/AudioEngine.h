@@ -8,6 +8,7 @@ typedef NS_ENUM(NSInteger, JPRepeat) { JPRepeatOff = 0, JPRepeatAll = 1, JPRepea
 @property (nonatomic, readonly) NSArray<JPTrack *> *tracks;
 @property (nonatomic, readonly) NSInteger currentIndex;      // index into tracks, -1 if none
 @property (nonatomic, readonly) BOOL playing;
+@property (nonatomic, readonly, copy) NSString *playlist;     // nil = the whole library; otherwise only that folder is queued
 @property (nonatomic, readonly) BOOL shuffle;
 @property (nonatomic, readonly) JPRepeat repeat;
 @property (nonatomic, readonly) UIImage *artwork;            // of the current track, loaded in the background (nil until ready or if none)
@@ -19,6 +20,7 @@ typedef NS_ENUM(NSInteger, JPRepeat) { JPRepeatOff = 0, JPRepeatAll = 1, JPRepea
 @property (nonatomic, copy) void (^onChange)(void);
 
 - (void)setLibrary:(NSArray<JPTrack *> *)tracks;
+- (void)setPlaylist:(NSString *)name;                          // nil or @"" = everything
 - (void)playIndex:(NSInteger)index;
 - (void)toggle;
 - (void)play;

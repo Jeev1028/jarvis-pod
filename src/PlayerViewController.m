@@ -82,6 +82,7 @@
         @"type": @"state",
         @"playing": @(self.engine.playing),
         @"shuffle": @(self.engine.shuffle),
+        @"playlist": self.engine.playlist ?: @"",
         @"repeat": @(self.engine.repeat),
         @"index": @(i),
         @"title": t.title ?: @"",
@@ -96,7 +97,7 @@
 - (void)pushList {
     NSMutableArray *rows = [NSMutableArray array];
     for (JPTrack *t in self.engine.tracks) {
-        [rows addObject:@[t.title ?: @"", t.artist ?: @"", @(t.duration)]];
+        [rows addObject:@[t.title ?: @"", t.artist ?: @"", @(t.duration), t.playlist ?: @""]];
     }
     [self send:@{@"type": @"list", @"tracks": rows}];
 }
@@ -151,6 +152,7 @@
     else if ([cmd isEqualToString:@"prev"]) [self.engine previous];
     else if ([cmd isEqualToString:@"seek"]) [self.engine seekToFraction:v];
     else if ([cmd isEqualToString:@"playIndex"]) [self.engine playIndex:(NSInteger)v];
+    else if ([cmd isEqualToString:@"playlist"]) [self.engine setPlaylist:[v isKindOfClass:[NSString class]] ? (NSString *)v : nil];
     else if ([cmd isEqualToString:@"shuffle"]) [self.engine toggleShuffle];
     else if ([cmd isEqualToString:@"repeat"]) [self.engine cycleRepeat];
     else if ([cmd isEqualToString:@"rescan"]) [self rescan];

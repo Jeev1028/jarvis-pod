@@ -62,7 +62,10 @@
 
 - (NSMutableArray<NSNumber *> *)sequential {
     NSMutableArray *o = [NSMutableArray arrayWithCapacity:_tracks.count];
-    for (NSInteger i = 0; i < (NSInteger)_tracks.count; i++) [o addObject:@(i)];
+    for (NSInteger i = 0; i < (NSInteger)_tracks.count; i++) {
+        if (_playlist && ![_tracks[i].playlist isEqualToString:_playlist]) continue;
+        [o addObject:@(i)];
+    }
     return o;
 }
 
@@ -77,7 +80,8 @@
         }
         self.pos = 0;
     } else {
-        self.pos = MAX(0, _currentIndex);
+        NSUInteger at = _currentIndex >= 0 ? [o indexOfObject:@(_currentIndex)] : NSNotFound;
+        self.pos = at == NSNotFound ? 0 : (NSInteger)at;
     }
     self.order = o;
 }
@@ -89,6 +93,14 @@
     if (o.count > 1 && [o[0] integerValue] == last) [o exchangeObjectAtIndex:0 withObjectAtIndex:1];
     self.order = o;
     self.pos = 0;
+}
+
+- (void)setPlaylist:(NSString *)name {
+    NSString *n = name.length ? name : nil;
+    if ((n == _playlist) || [n isEqualToString:_playlist]) return;
+    _playlist = [n copy];
+    [self rebuildOrder];
+    [self changed];
 }
 
 - (void)setLibrary:(NSArray<JPTrack *> *)tracks {
@@ -116,6 +128,7 @@
     if (index < 0 || index >= (NSInteger)_tracks.count) return;
     NSUInteger at = [_order indexOfObject:@(index)];
     if (at == NSNotFound) { [self rebuildOrder]; at = [_order indexOfObject:@(index)]; }
+    if (at == NSNotFound) { _playlist = nil; [self rebuildOrder]; at = [_order indexOfObject:@(index)]; }
     if (at != NSNotFound) self.pos = (NSInteger)at;
     [self loadAndPlay:index attempts:0];
 }
@@ -171,7 +184,7 @@
         [self.player play];
         [self changed];
     } else if (_tracks.count) {
-        [self playIndex:(_currentIndex >= 0 ? _currentIndex : (self.shuffle && _order.count ? [_order[0] integerValue] : 0))];
+        [self playIndex:(_currentIndex >= 0 ? _currentIndex : (_order.count ? [_order[(self.shuffle ? 0 : MIN(MAX(self.pos, 0), (NSInteger)_order.count - 1))] integerValue] : 0))];
     }
 }
 

@@ -95,11 +95,38 @@
   function esc(s) {
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
+  var fp = '';                       /* selected playlist (folder); '' = all */
+  function renderChips() {
+    var names = [], counts = {}, i, p, h;
+    for (i = 0; i < tracks.length; i++) {
+      p = tracks[i][3] || '';
+      if (!p) continue;
+      if (!counts.hasOwnProperty(p)) { counts[p] = 0; names.push(p); }
+      counts[p]++;
+    }
+    names.sort();
+    if (!names.length) { $('pls').style.display = 'none'; return; }
+    $('pls').style.display = 'block';
+    h = '<span class="pl' + (fp === '' ? ' on' : '') + '" data-p="">ALL ' + tracks.length + '</span>';
+    for (i = 0; i < names.length; i++) {
+      h += '<span class="pl' + (fp === names[i] ? ' on' : '') + '" data-p="' + esc(names[i]) + '">' + esc(names[i].toUpperCase()) + ' ' + counts[names[i]] + '</span>';
+    }
+    $('pls').innerHTML = h;
+  }
+  $('pls').addEventListener('click', function (e) {
+    var el = e.target;
+    if (!el || !el.getAttribute || el.getAttribute('data-p') === null) return;
+    fp = el.getAttribute('data-p');
+    post('playlist', fp);
+    renderChips(); renderList();
+  }, false);
   function renderList() {
     var q = $('search').value.replace(/^\s+|\s+$/g, '').toLowerCase();
     var out = [], shown = 0, i, t;
+    renderChips();
     for (i = 0; i < tracks.length && shown < MAX_ROWS; i++) {
       t = tracks[i];
+      if (fp && (t[3] || '') !== fp) continue;
       if (q && (t[0] + ' ' + t[1]).toLowerCase().indexOf(q) < 0) continue;
       out.push('<div class="row' + (i === S.index ? ' cur' : '') + '" data-i="' + i + '"><div class="n">' + esc(t[0]) +
         '</div><div class="a">' + esc(t[1] || 'Unknown artist') + '</div><div class="d">' + fmt(t[2]) + '</div></div>');

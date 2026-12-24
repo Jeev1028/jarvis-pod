@@ -6,6 +6,8 @@
 @property (nonatomic, copy) NSString *artist;
 @property (nonatomic, copy) NSString *album;
 @property (nonatomic, assign) double duration;
+/// Folder the file sits in, relative to the music folder ("Rock / Live" for Rock/Live/x.mp3); "" for loose files. Each folder is a playlist.
+@property (nonatomic, copy) NSString *playlist;
 @end
 
 @interface Library : NSObject

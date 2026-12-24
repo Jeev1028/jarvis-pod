@@ -56,6 +56,17 @@
     }
 }
 
++ (NSString *)playlistForPath:(NSString *)p {
+    for (NSString *root in @[[self musicDirectory], @"/var/mobile/Documents/Music"]) {
+        NSString *pre = [root stringByAppendingString:@"/"];
+        if ([p hasPrefix:pre]) {
+            NSString *dir = [[p substringFromIndex:pre.length] stringByDeletingLastPathComponent];
+            return [[dir pathComponents] componentsJoinedByString:@" / "];
+        }
+    }
+    return @"";
+}
+
 + (NSArray<JPTrack *> *)scan {
     NSMutableArray<NSString *> *paths = [NSMutableArray array];
     NSMutableSet<NSString *> *seen = [NSMutableSet set];
@@ -79,6 +90,7 @@
             double d = CMTimeGetSeconds(asset.duration);
             t.duration = (isnan(d) || isinf(d) || d < 0) ? 0 : d;
             if (t.title.length == 0) t.title = p.lastPathComponent.stringByDeletingPathExtension;
+            t.playlist = [self playlistForPath:p];
             if (!t.artist) t.artist = @"";
             if (!t.album) t.album = @"";
             [tracks addObject:t];
