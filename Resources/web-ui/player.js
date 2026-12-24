@@ -82,6 +82,7 @@
   }
 
   tap('btnPlay', function () { post('toggle'); });
+  tap('orbWrap', function () { post('toggle'); });         // tap the orb to pause / play
   tap('btnNext', function () { post('next'); });
   tap('btnPrev', function () { post('prev'); });
   tap('btnShuffle', function () { post('shuffle'); });
