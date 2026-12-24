@@ -1,0 +1,9 @@
+Package: com.jarvis.lite5
+Name: Jarvis Lite
+Version: 1.0.0
+Architecture: iphoneos-arm
+Description: Opens your private Jarvis Lite link full-screen (password protected)
+Maintainer: Jarvis
+Author: Jarvis
+Section: Utilities
+Depends: firmware (>= 10.0)
