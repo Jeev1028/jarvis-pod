@@ -15,6 +15,8 @@
 + (NSString *)musicDirectory;
 /// Folders that are scanned (the music directory, the app's Documents, /var/mobile/Documents/Music). Slow: call off the main thread.
 + (NSArray<JPTrack *> *)scan;
+/// Instant version: file names and cached tags only, so the list can show at once.
++ (NSArray<JPTrack *> *)scanQuick;
 /// Embedded cover art for a track (nil if none). Slow-ish: call off the main thread.
 + (UIImage *)artworkForTrack:(JPTrack *)track;
 + (NSSet<NSString *> *)audioExtensions;

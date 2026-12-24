@@ -118,7 +118,11 @@
     if (self.scanning) return;
     self.scanning = YES;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        NSArray *tracks = [Library scan];
+        NSArray *quick = [Library scanQuick];                  // the list appears at once, music can start
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (!self.engine.tracks.count) { [self.engine setLibrary:quick]; [self pushList]; }
+        });
+        NSArray *tracks = [Library scan];                      // then real titles/artists/durations fill in
         dispatch_async(dispatch_get_main_queue(), ^{
             self.scanning = NO;
             [self.engine setLibrary:tracks];

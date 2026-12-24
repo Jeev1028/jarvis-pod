@@ -67,39 +67,89 @@
     return @"";
 }
 
-+ (NSArray<JPTrack *> *)scan {
++ (NSString *)cachePath {
+    NSString *dir = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject;
+    [[NSFileManager defaultManager] createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+    return [dir stringByAppendingPathComponent:@"jp-meta.plist"];
+}
+
++ (NSMutableArray<NSString *> *)allPaths {
     NSMutableArray<NSString *> *paths = [NSMutableArray array];
     NSMutableSet<NSString *> *seen = [NSMutableSet set];
     [self collect:[self musicDirectory] maxDepth:4 into:paths seen:seen];
     [self collect:@"/var/mobile/Documents/Music" maxDepth:4 into:paths seen:seen];
     // With the no-container entitlement "Documents" is /var/mobile/Documents (huge): only look two levels down there.
     [self collect:[self documentsDirectory] maxDepth:2 into:paths seen:seen];
+    return paths;
+}
 
-    NSMutableArray<JPTrack *> *tracks = [NSMutableArray array];
-    for (NSString *p in paths) {
-        @autoreleasepool {
-            JPTrack *t = [[JPTrack alloc] init];
-            t.path = p;
-            AVURLAsset *asset = [AVURLAsset URLAssetWithURL:[NSURL fileURLWithPath:p] options:nil];
-            for (AVMetadataItem *m in asset.commonMetadata) {
-                NSString *key = m.commonKey;
-                if ([key isEqualToString:AVMetadataCommonKeyTitle] && !t.title) t.title = m.stringValue;
-                else if ([key isEqualToString:AVMetadataCommonKeyArtist] && !t.artist) t.artist = m.stringValue;
-                else if ([key isEqualToString:AVMetadataCommonKeyAlbumName] && !t.album) t.album = m.stringValue;
-            }
-            double d = CMTimeGetSeconds(asset.duration);
-            t.duration = (isnan(d) || isinf(d) || d < 0) ? 0 : d;
-            if (t.title.length == 0) t.title = p.lastPathComponent.stringByDeletingPathExtension;
-            t.playlist = [self playlistForPath:p];
-            if (!t.artist) t.artist = @"";
-            if (!t.album) t.album = @"";
-            [tracks addObject:t];
-        }
-    }
++ (NSString *)stampForPath:(NSString *)p {
+    NSDictionary *at = [[NSFileManager defaultManager] attributesOfItemAtPath:p error:nil];
+    return [NSString stringWithFormat:@"%llu-%.0f", [at fileSize], [[at fileModificationDate] timeIntervalSince1970]];
+}
+
++ (void)sort:(NSMutableArray<JPTrack *> *)tracks {
     [tracks sortUsingComparator:^NSComparisonResult(JPTrack *a, JPTrack *b) {
         NSComparisonResult r = [a.artist caseInsensitiveCompare:b.artist];
         return r != NSOrderedSame ? r : [a.title caseInsensitiveCompare:b.title];
     }];
+}
+
+/// Instant: file names plus whatever tags were remembered from last time. No audio files are opened.
++ (NSArray<JPTrack *> *)scanQuick {
+    NSDictionary *cache = [NSDictionary dictionaryWithContentsOfFile:[self cachePath]] ?: @{};
+    NSMutableArray<JPTrack *> *tracks = [NSMutableArray array];
+    for (NSString *p in [self allPaths]) {
+        JPTrack *t = [[JPTrack alloc] init];
+        t.path = p;
+        NSDictionary *c = cache[p];
+        BOOL fresh = c && [c[@"s"] isEqualToString:[self stampForPath:p]];
+        t.title = fresh ? c[@"t"] : nil;
+        t.artist = fresh ? (c[@"a"] ?: @"") : @"";
+        t.album = fresh ? (c[@"b"] ?: @"") : @"";
+        t.duration = fresh ? [c[@"d"] doubleValue] : 0;
+        if (t.title.length == 0) t.title = p.lastPathComponent.stringByDeletingPathExtension;
+        t.playlist = [self playlistForPath:p];
+        [tracks addObject:t];
+    }
+    [self sort:tracks];
+    return tracks;
+}
+
+/// Full: reads tags for new or changed files only (the rest come from the cache), then saves the cache.
++ (NSArray<JPTrack *> *)scan {
+    NSDictionary *cache = [NSDictionary dictionaryWithContentsOfFile:[self cachePath]] ?: @{};
+    NSMutableDictionary *out = [NSMutableDictionary dictionary];
+    NSMutableArray<JPTrack *> *tracks = [NSMutableArray array];
+    for (NSString *p in [self allPaths]) {
+        @autoreleasepool {
+            JPTrack *t = [[JPTrack alloc] init];
+            t.path = p;
+            NSString *stamp = [self stampForPath:p];
+            NSDictionary *c = cache[p];
+            if (c && [c[@"s"] isEqualToString:stamp]) {
+                t.title = c[@"t"]; t.artist = c[@"a"]; t.album = c[@"b"]; t.duration = [c[@"d"] doubleValue];
+            } else {
+                AVURLAsset *asset = [AVURLAsset URLAssetWithURL:[NSURL fileURLWithPath:p] options:nil];
+                for (AVMetadataItem *m in asset.commonMetadata) {
+                    NSString *key = m.commonKey;
+                    if ([key isEqualToString:AVMetadataCommonKeyTitle] && !t.title) t.title = m.stringValue;
+                    else if ([key isEqualToString:AVMetadataCommonKeyArtist] && !t.artist) t.artist = m.stringValue;
+                    else if ([key isEqualToString:AVMetadataCommonKeyAlbumName] && !t.album) t.album = m.stringValue;
+                }
+                double d = CMTimeGetSeconds(asset.duration);
+                t.duration = (isnan(d) || isinf(d) || d < 0) ? 0 : d;
+            }
+            if (t.title.length == 0) t.title = p.lastPathComponent.stringByDeletingPathExtension;
+            t.playlist = [self playlistForPath:p];
+            if (!t.artist) t.artist = @"";
+            if (!t.album) t.album = @"";
+            out[p] = @{@"s": stamp, @"t": t.title, @"a": t.artist, @"b": t.album, @"d": @(t.duration)};
+            [tracks addObject:t];
+        }
+    }
+    [out writeToFile:[self cachePath] atomically:YES];
+    [self sort:tracks];
     return tracks;
 }
 
