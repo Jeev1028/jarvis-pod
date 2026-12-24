@@ -109,8 +109,8 @@ body.paused #dot{background:#FF8C3B;box-shadow:0 0 8px #FF8C3B;-webkit-animation
 #pls .pl{display:inline-block;margin-right:8px;padding:6px 12px;border:1px solid rgba(255,140,59,.4);border-radius:14px;font-size:11px;letter-spacing:.08em;color:#ffcc6f}
 #pls .pl.on{background:#ff8c3b;color:#1a0d04;border-color:#ff8c3b}
 
-.ctl{display:flex;align-items:center;justify-content:center;padding:0}
-.ctl svg{width:22px;height:22px;display:block}
-.ctl.sm svg{width:19px;height:19px}
-.ctl.big svg{width:32px;height:32px;margin-left:2px}
-.ctl.big svg path{margin-left:0}
+/* iOS 10 Safari ignores display:flex on <button>, so centre every icon by absolute position */
+.ctl{position:relative;padding:0}
+.ctl svg{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;display:block}
+.ctl.sm svg{width:19px;height:19px;margin:-9.5px 0 0 -9.5px}
+.ctl.big svg{width:32px;height:32px;margin:-16px 0 0 -15px}

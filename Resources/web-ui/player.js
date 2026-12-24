@@ -226,24 +226,6 @@
   var i0;
   for (i0 = 0; i0 < TICKS; i0++) peaks.push(0);
 
-  var NUC = (function () {                                       // full nucleus: a packed cluster of protons (orange) and neutrons (cyan)
-    var c = document.createElement('canvas'); c.width = c.height = 168;
-    var x = c.getContext('2d'), n, rad, ang, px, py, gr, col;
-    x.translate(84, 84);
-    var core = x.createRadialGradient(0, 0, 4, 0, 0, 84);
-    core.addColorStop(0, 'rgba(255,204,111,.55)'); core.addColorStop(.6, 'rgba(255,140,59,.18)'); core.addColorStop(1, 'rgba(10,24,48,.95)');
-    x.fillStyle = core; x.fillRect(-84, -84, 168, 168);
-    for (n = 44; n >= 0; n--) {                                  // outermost first so the centre sits on top
-      rad = 10.4 * Math.sqrt(n); ang = n * 2.39996;
-      px = Math.cos(ang) * rad; py = Math.sin(ang) * rad;
-      col = (n % 2) ? ['255,226,160', '255,140,59', '150,60,10'] : ['190,245,255', '92,225,255', '14,90,120'];
-      gr = x.createRadialGradient(px - 4, py - 4, 1, px, py, 13);
-      gr.addColorStop(0, 'rgb(' + col[0] + ')'); gr.addColorStop(.45, 'rgb(' + col[1] + ')'); gr.addColorStop(1, 'rgb(' + col[2] + ')');
-      x.fillStyle = gr; x.beginPath(); x.arc(px, py, 13, 0, Math.PI * 2); x.fill();
-    }
-    return c;
-  })();
-
   function loadArt(url) {
     artReady = false; artImg = null;
     if (!url) return;
@@ -305,10 +287,30 @@
       ctx.drawImage(artImg, CX - r, CY - r, r * 2, r * 2);
       ctx.fillStyle = 'rgba(2,6,15,0.18)'; ctx.fillRect(CX - r, CY - r, r * 2, r * 2);
     } else {
-      var ns = (r * 2 + 6) / 168 * (1 + smooth * 0.06);
-      ctx.translate(CX, CY); ctx.rotate(rot * 0.5); ctx.scale(ns, ns);
-      ctx.drawImage(NUC, -84, -84);
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      // the Jarvis orb (same as the newer iPhone app): glowing core, three tilted rings, orbiting dots, a spinning line
+      var t = now / 1000, r0 = 32, AM = '255,184,51';
+      var spd = 0.45 + smooth * 1.6, sc = 1 + 0.04 * Math.sin(t * 1.2) + smooth * 0.1, q, rr, ang, tilt, dir, dp, dd;
+      ctx.fillStyle = 'rgba(6,14,30,0.96)'; ctx.fillRect(CX - r, CY - r, r * 2, r * 2);
+      ctx.save(); ctx.translate(CX, CY);
+      var gl = ctx.createRadialGradient(0, 0, 0, 0, 0, r0 * 2.2);
+      gl.addColorStop(0, 'rgba(' + AM + ',.55)'); gl.addColorStop(1, 'rgba(' + AM + ',0)');
+      ctx.fillStyle = gl; ctx.fillRect(-r0 * 2.2, -r0 * 2.2, r0 * 4.4, r0 * 4.4);
+      for (q = 0; q < 3; q++) {
+        dir = (q % 2 === 0) ? 1 : -1; ang = t * spd * dir * (0.6 + 0.25 * q) + q * 1.05; tilt = 0.28 + 0.22 * q; rr = r0 * (1.15 + 0.22 * q) * sc;
+        ctx.save(); ctx.rotate(ang); ctx.beginPath(); ctx.ellipse(0, 0, rr, rr * tilt, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(' + AM + ',' + (0.85 - 0.18 * q) + ')'; ctx.lineWidth = 2.2 - 0.4 * q; ctx.stroke(); ctx.restore();
+      }
+      for (q = 0; q < 28; q++) {
+        ang = q / 28 * Math.PI * 2 - t * spd * 0.8; rr = r0 * 1.95 * sc; dp = 0.5 + 0.5 * Math.sin(ang); dd = 1 + 1.7 * dp;
+        ctx.fillStyle = 'rgba(' + AM + ',' + (0.25 + 0.6 * dp) + ')';
+        ctx.beginPath(); ctx.arc(Math.cos(ang) * rr, Math.sin(ang) * rr * 0.42, dd, 0, Math.PI * 2); ctx.fill();
+      }
+      var cr = r0 * 0.62 * sc, cg = ctx.createRadialGradient(0, 0, 0, 0, 0, cr);
+      cg.addColorStop(0, 'rgba(255,255,255,.95)'); cg.addColorStop(0.5, 'rgb(' + AM + ')'); cg.addColorStop(1, 'rgba(' + AM + ',.2)');
+      ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(0, 0, cr, 0, Math.PI * 2); ctx.fill();
+      ctx.rotate(t * spd * 1.4); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(-cr * 1.1, 0); ctx.lineTo(cr * 1.1, 0); ctx.stroke();
+      ctx.restore();
     }
     ctx.restore();
     ctx.lineWidth = 2;
