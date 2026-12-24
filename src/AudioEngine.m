@@ -8,6 +8,7 @@
 @property (nonatomic, assign) NSInteger pos;                        // position inside order
 @property (nonatomic, assign) BOOL resumeAfterInterruption;
 @property (nonatomic, assign) NSInteger loadToken;
+@property (nonatomic, assign) BOOL wantPlaying;                       // the user wants sound: a stopped player then means the song ended
 @end
 
 @implementation AudioEngine {
@@ -30,6 +31,8 @@
         [nc addObserver:self selector:@selector(interruption:) name:AVAudioSessionInterruptionNotification object:nil];
         [nc addObserver:self selector:@selector(routeChange:) name:AVAudioSessionRouteChangeNotification object:nil];
         [self setupRemoteCommands];
+        // Safety net: if a song ends and the delegate callback never arrives (screen locked, route change...), move on anyway.
+        [NSTimer scheduledTimerWithTimeInterval:1.0 target:self selector:@selector(watchdog) userInfo:nil repeats:YES];
     }
     return self;
 }
@@ -116,11 +119,18 @@
     if (idx < 0 && self.player) {            // the playing file was deleted
         [self.player stop];
         self.player = nil;
+        self.wantPlaying = NO;
         _artwork = nil;
     }
     _currentIndex = idx;
     [self rebuildOrder];
     [self changed];
+}
+
+- (void)watchdog {
+    if (self.wantPlaying && self.player && !self.player.playing && !self.resumeAfterInterruption) {
+        [self advance:YES];
+    }
 }
 
 #pragma mark - transport
@@ -148,6 +158,7 @@
         } else {
             [self.player stop];
             self.player = nil;
+            self.wantPlaying = NO;
             [self changed];
         }
         return;
@@ -160,6 +171,7 @@
     _currentIndex = index;
     _artwork = nil;
     [p play];
+    self.wantPlaying = YES;
     [self changed];
     NSInteger token = ++self.loadToken;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
@@ -183,6 +195,7 @@
     if (self.player) {
         [[AVAudioSession sharedInstance] setActive:YES error:nil];
         [self.player play];
+        self.wantPlaying = YES;
         [self changed];
     } else if (_tracks.count) {
         [self playIndex:(_currentIndex >= 0 ? _currentIndex : (_order.count ? [_order[(self.shuffle ? 0 : MIN(MAX(self.pos, 0), (NSInteger)_order.count - 1))] integerValue] : 0))];
@@ -190,7 +203,7 @@
 }
 
 - (void)pause {
-    if (self.player.playing) { [self.player pause]; [self changed]; }
+    if (self.player.playing) { [self.player pause]; self.wantPlaying = NO; [self changed]; }
 }
 
 - (void)toggle { if (self.player.playing) [self pause]; else [self play]; }
@@ -204,6 +217,7 @@
         if (automatic && self.repeat == JPRepeatOff) {
             [self.player stop];
             self.player = nil;                 // finished: stay on this song, stopped
+            self.wantPlaying = NO;
             [self changed];
             return;
         }
@@ -256,12 +270,14 @@
     NSUInteger type = [n.userInfo[AVAudioSessionInterruptionTypeKey] unsignedIntegerValue];
     if (type == AVAudioSessionInterruptionTypeBegan) {
         self.resumeAfterInterruption = self.player.playing;
+        self.wantPlaying = NO;
         [self changed];
     } else {
         NSUInteger opts = [n.userInfo[AVAudioSessionInterruptionOptionKey] unsignedIntegerValue];
         if (self.resumeAfterInterruption && (opts & AVAudioSessionInterruptionOptionShouldResume)) {
             [[AVAudioSession sharedInstance] setActive:YES error:nil];
             [self.player play];
+            self.wantPlaying = YES;
         }
         self.resumeAfterInterruption = NO;
         [self changed];
