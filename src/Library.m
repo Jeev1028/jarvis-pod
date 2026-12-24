@@ -1,0 +1,106 @@
+#import "Library.h"
+#import <AVFoundation/AVFoundation.h>
+
+@implementation JPTrack
+@end
+
+@implementation Library
+
++ (NSSet<NSString *> *)audioExtensions {
+    // AVAudioPlayer on iOS 10 cannot play FLAC (added in iOS 11), so it is not listed.
+    return [NSSet setWithObjects:@"mp3", @"m4a", @"aac", @"wav", @"aif", @"aiff", @"caf", nil];
+}
+
++ (NSString *)documentsDirectory {
+    return NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+}
+
++ (BOOL)isWritableDirectory:(NSString *)dir {
+    NSFileManager *fm = [NSFileManager defaultManager];
+    BOOL isDir = NO;
+    if (![fm fileExistsAtPath:dir isDirectory:&isDir]) {
+        if (![fm createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil]) return NO;
+    } else if (!isDir) {
+        return NO;
+    }
+    return [fm isWritableFileAtPath:dir];
+}
+
++ (NSString *)musicDirectory {
+    NSString *shared = @"/var/mobile/Documents/Music";
+    if ([self isWritableDirectory:shared]) return shared;
+    NSString *own = [[self documentsDirectory] stringByAppendingPathComponent:@"Music"];
+    [self isWritableDirectory:own];
+    return own;
+}
+
++ (void)collect:(NSString *)root maxDepth:(NSInteger)maxDepth into:(NSMutableArray<NSString *> *)out seen:(NSMutableSet<NSString *> *)seen {
+    NSFileManager *fm = [NSFileManager defaultManager];
+    BOOL isDir = NO;
+    if (![fm fileExistsAtPath:root isDirectory:&isDir] || !isDir) return;
+    NSSet *exts = [self audioExtensions];
+    NSDirectoryEnumerator *en = [fm enumeratorAtURL:[NSURL fileURLWithPath:root]
+                         includingPropertiesForKeys:@[NSURLIsRegularFileKey]
+                                            options:NSDirectoryEnumerationSkipsHiddenFiles | NSDirectoryEnumerationSkipsPackageDescendants
+                                       errorHandler:^BOOL(NSURL *u, NSError *e) { return YES; }];
+    for (NSURL *u in en) {
+        if (en.level > maxDepth) { [en skipDescendants]; continue; }
+        NSNumber *reg = nil;
+        [u getResourceValue:&reg forKey:NSURLIsRegularFileKey error:nil];
+        if (!reg.boolValue) continue;
+        if (![exts containsObject:u.pathExtension.lowercaseString]) continue;
+        NSString *p = u.path.stringByStandardizingPath;
+        if ([seen containsObject:p]) continue;
+        [seen addObject:p];
+        [out addObject:p];
+    }
+}
+
++ (NSArray<JPTrack *> *)scan {
+    NSMutableArray<NSString *> *paths = [NSMutableArray array];
+    NSMutableSet<NSString *> *seen = [NSMutableSet set];
+    [self collect:[self musicDirectory] maxDepth:4 into:paths seen:seen];
+    [self collect:@"/var/mobile/Documents/Music" maxDepth:4 into:paths seen:seen];
+    // With the no-container entitlement "Documents" is /var/mobile/Documents (huge): only look two levels down there.
+    [self collect:[self documentsDirectory] maxDepth:2 into:paths seen:seen];
+
+    NSMutableArray<JPTrack *> *tracks = [NSMutableArray array];
+    for (NSString *p in paths) {
+        @autoreleasepool {
+            JPTrack *t = [[JPTrack alloc] init];
+            t.path = p;
+            AVURLAsset *asset = [AVURLAsset URLAssetWithURL:[NSURL fileURLWithPath:p] options:nil];
+            for (AVMetadataItem *m in asset.commonMetadata) {
+                NSString *key = m.commonKey;
+                if ([key isEqualToString:AVMetadataCommonKeyTitle] && !t.title) t.title = m.stringValue;
+                else if ([key isEqualToString:AVMetadataCommonKeyArtist] && !t.artist) t.artist = m.stringValue;
+                else if ([key isEqualToString:AVMetadataCommonKeyAlbumName] && !t.album) t.album = m.stringValue;
+            }
+            double d = CMTimeGetSeconds(asset.duration);
+            t.duration = (isnan(d) || isinf(d) || d < 0) ? 0 : d;
+            if (t.title.length == 0) t.title = p.lastPathComponent.stringByDeletingPathExtension;
+            if (!t.artist) t.artist = @"";
+            if (!t.album) t.album = @"";
+            [tracks addObject:t];
+        }
+    }
+    [tracks sortUsingComparator:^NSComparisonResult(JPTrack *a, JPTrack *b) {
+        NSComparisonResult r = [a.artist caseInsensitiveCompare:b.artist];
+        return r != NSOrderedSame ? r : [a.title caseInsensitiveCompare:b.title];
+    }];
+    return tracks;
+}
+
++ (UIImage *)artworkForTrack:(JPTrack *)track {
+    AVURLAsset *asset = [AVURLAsset URLAssetWithURL:[NSURL fileURLWithPath:track.path] options:nil];
+    for (AVMetadataItem *m in asset.commonMetadata) {
+        if (![m.commonKey isEqualToString:AVMetadataCommonKeyArtwork]) continue;
+        NSData *data = m.dataValue;
+        if (!data && [m.value isKindOfClass:[NSData class]]) data = (NSData *)m.value;
+        UIImage *img = data ? [UIImage imageWithData:data] : nil;
+        if (img) return img;
+    }
+    return nil;
+}
+
+@end

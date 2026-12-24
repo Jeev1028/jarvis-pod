@@ -1,0 +1,30 @@
+name: Build Jarvis Pod
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Randomblock1/theos-action@v1
+      - name: Build (armv7, iOS 10.3 SDK)
+        run: |
+          chmod 755 layout/DEBIAN/postinst
+          make package FINALPACKAGE=1
+      - name: Make an .ipa too
+        run: |
+          mkdir -p ipa/Payload
+          cp -r .theos/_/Applications/JarvisPlayer.app ipa/Payload/
+          (cd ipa && zip -qr ../JarvisPod.ipa Payload)
+          cp packages/*.deb JarvisPod.deb
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Jarvis Pod (latest build)
+          files: |
+            JarvisPod.deb
+            JarvisPod.ipa

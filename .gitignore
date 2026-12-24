@@ -1,0 +1,6 @@
+.theos/
+packages/
+obj/
+ipa/
+*.deb
+*.ipa

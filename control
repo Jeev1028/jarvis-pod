@@ -1,0 +1,9 @@
+Package: com.jarvis.player5
+Name: Jarvis Pod
+Version: 1.0.0
+Architecture: iphoneos-arm
+Description: Offline music player in the Jarvis style, with Wi-Fi upload
+Maintainer: Jarvis
+Author: Jarvis
+Section: Multimedia
+Depends: firmware (>= 10.0)

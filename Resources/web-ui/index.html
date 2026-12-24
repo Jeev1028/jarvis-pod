@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Jarvis Pod</title>
+<link rel="stylesheet" href="player.css">
+</head>
+<body>
+<div id="bg"></div>
+<div id="app">
+  <div id="top">
+    <div id="status"><span id="dot"></span><span id="statusTxt">READY</span></div>
+    <button id="btnServer" class="ctl sm" aria-label="Wi-Fi upload">WiFi</button>
+  </div>
+
+  <div id="orbWrap"><canvas id="orb" width="300" height="300"></canvas></div>
+
+  <div id="meta" class="glass">
+    <div class="in">
+      <div id="title">No track</div>
+      <div id="artist">Add music to begin</div>
+    </div>
+  </div>
+
+  <div id="seekRow">
+    <span id="tCur">0:00</span>
+    <div id="seek"><div id="seekFill"></div><div id="seekKnob"></div></div>
+    <span id="tDur">0:00</span>
+  </div>
+
+  <div id="controls">
+    <button id="btnShuffle" class="ctl sm" aria-label="Shuffle">SHF</button>
+    <button id="btnPrev" class="ctl" aria-label="Previous">&#9198;&#xFE0E;</button>
+    <button id="btnPlay" class="ctl primary big" aria-label="Play">&#9654;&#xFE0E;</button>
+    <button id="btnNext" class="ctl" aria-label="Next">&#9197;&#xFE0E;</button>
+    <button id="btnRepeat" class="ctl sm" aria-label="Repeat">RPT</button>
+  </div>
+
+  <button id="btnTracks" class="glass wide"><span class="in"><span id="tracksLbl">TRACKS</span><span id="tracksCount">0</span></span></button>
+</div>
+
+<div id="drawer">
+  <div id="drawerHead">
+    <div id="grab"></div>
+    <div id="drawerRow">
+      <input id="search" type="search" placeholder="SEARCH" autocomplete="off" autocorrect="off" autocapitalize="off">
+      <button id="btnClose" class="ctl sm" aria-label="Close">&#10005;&#xFE0E;</button>
+    </div>
+  </div>
+  <div id="list"></div>
+</div>
+
+<div id="serverBox">
+  <div class="glass card"><div class="in">
+    <h2>WI-FI UPLOAD</h2>
+    <p id="srvHint">Send music from a computer on the same Wi-Fi.</p>
+    <div id="srvUrl"></div>
+    <div id="srvPin"></div>
+    <div class="btns">
+      <button id="btnSrvToggle" class="ctl primary pill">START</button>
+      <button id="btnSrvClose" class="ctl pill">CLOSE</button>
+    </div>
+  </div></div>
+</div>
+
+<script src="player.js"></script>
+</body>
+</html>
