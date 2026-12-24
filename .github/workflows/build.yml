@@ -14,12 +14,14 @@ jobs:
       - name: Build (armv7, iOS 10.3 SDK)
         run: |
           sed -i "s/^Version: .*/Version: 1.0.${{ github.run_number }}/" control
+          sed -i "s|<key>CFBundleShortVersionString</key><string>[^<]*|<key>CFBundleShortVersionString</key><string>1.0.${{ github.run_number }}|" Resources/Info.plist
           chmod 755 layout/DEBIAN/postinst
           make package FINALPACKAGE=1
       - name: Build Jarvis Lite
         run: |
           cd lite
           sed -i "s/^Version: .*/Version: 1.0.${{ github.run_number }}/" control
+          sed -i "s|<key>CFBundleShortVersionString</key><string>[^<]*|<key>CFBundleShortVersionString</key><string>1.0.${{ github.run_number }}|" Resources/Info.plist
           chmod 755 layout/DEBIAN/postinst
           make package FINALPACKAGE=1
           cp packages/*.deb ../JarvisLite.deb
