@@ -19,6 +19,7 @@
 	<key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
 	<key>UIStatusBarHidden</key><true/>
 	<key>UIViewControllerBasedStatusBarAppearance</key><false/>
+	<key>NSMicrophoneUsageDescription</key><string>Jarvis listens when you hold the mic button.</string>
 	<key>UIBackgroundModes</key><array><string>audio</string></array>
 	<key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict>
 	<key>CFBundleIcons</key>
