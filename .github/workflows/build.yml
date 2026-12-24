@@ -13,6 +13,7 @@ jobs:
       - uses: Randomblock1/theos-action@v1
       - name: Build (armv7, iOS 10.3 SDK)
         run: |
+          sed -i "s/^Version: .*/Version: 1.0.${{ github.run_number }}/" control
           chmod 755 layout/DEBIAN/postinst
           make package FINALPACKAGE=1
       - name: Make an .ipa too

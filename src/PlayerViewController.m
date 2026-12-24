@@ -152,7 +152,7 @@
     else if ([cmd isEqualToString:@"prev"]) [self.engine previous];
     else if ([cmd isEqualToString:@"seek"]) [self.engine seekToFraction:v];
     else if ([cmd isEqualToString:@"playIndex"]) [self.engine playIndex:(NSInteger)v];
-    else if ([cmd isEqualToString:@"playlist"]) [self.engine setPlaylist:[v isKindOfClass:[NSString class]] ? (NSString *)v : nil];
+    else if ([cmd isEqualToString:@"playlist"]) [self.engine setPlaylist:[m[@"v"] isKindOfClass:[NSString class]] ? m[@"v"] : nil];
     else if ([cmd isEqualToString:@"shuffle"]) [self.engine toggleShuffle];
     else if ([cmd isEqualToString:@"repeat"]) [self.engine cycleRepeat];
     else if ([cmd isEqualToString:@"rescan"]) [self rescan];
