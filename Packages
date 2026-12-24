@@ -1,0 +1,32 @@
+Package: com.jarvis.lite5
+Version: 1.0.17
+Architecture: iphoneos-arm
+Maintainer: Jarvis
+Installed-Size: 124
+Depends: firmware (>= 10.0)
+Filename: debs/com.jarvis.lite5.deb
+Size: 36226
+MD5sum: 4db1437202a7cd6b4c0faa94962f12ff
+SHA1: f196e697468dc5fe6578a65a2a52cd6c59836549
+SHA256: 82480744df28c69f25501a131b060c26212ee63bfcbfb96e71a6b4139819f611
+Section: Utilities
+Description: Opens your private Jarvis Lite link full-screen (password protected)
+Author: Jarvis
+Name: Jarvis Lite
+
+Package: com.jarvis.player5
+Version: 1.0.17
+Architecture: iphoneos-arm
+Maintainer: Jarvis
+Installed-Size: 1416
+Depends: firmware (>= 10.0)
+Filename: debs/com.jarvis.player5.deb
+Size: 1311648
+MD5sum: 737f0da783f9d99f7441be52fa18d8a8
+SHA1: c8401b56cd0763642944d77c2619c95b9d3c3848
+SHA256: 6cd96bb4ed11f3864f57731098004bf35cd7f007451fbd6f0d6bb98271c10342
+Section: Multimedia
+Description: Offline music player in the Jarvis style, with Wi-Fi upload
+Author: Jarvis
+Name: Jarvis Pod
+
